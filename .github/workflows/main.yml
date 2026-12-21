@@ -11,15 +11,31 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack ZIP if uploaded directly
         run: |
-          if [ ! -f Dockerfile ] && [ -f DOTCORE-SpruceOS-AllInOne.zip ]; then
+          if [ ! -f src/dotcore_sdl.cpp ] && [ -f DOTCORE-SpruceOS-AllInOne.zip ]; then
             unzip -o DOTCORE-SpruceOS-AllInOne.zip
-          elif [ ! -f Dockerfile ]; then
+          elif [ ! -f src/dotcore_sdl.cpp ]; then
             ZIP="$(ls *.zip 2>/dev/null | head -n 1 || true)"
             if [ -n "$ZIP" ]; then
               unzip -o "$ZIP"
             fi
           fi
-          ls -la Dockerfile src/dotcore_sdl.cpp
+          if [ ! -f src/dotcore_sdl.cpp ]; then
+            echo "ERROR: src/dotcore_sdl.cpp not found. Please upload DOTCORE-SpruceOS-AllInOne.zip to the repository."
+            exit 1
+          fi
+          ls -la src/dotcore_sdl.cpp
+      - name: Use Debian Bullseye archive (glibc 2.31)
+        run: |
+          cat << 'EOF' > Dockerfile
+          FROM --platform=linux/arm64 debian:bullseye-slim
+          RUN printf "deb [check-valid-until=no] http://archive.debian.org/debian/ bullseye main\n" > /etc/apt/sources.list \
+              && rm -f /etc/apt/sources.list.d/* \
+              && apt-get -o Acquire::Check-Valid-Until=false update \
+              && apt-get install -y --no-install-recommends g++ libsdl2-dev ca-certificates \
+              && rm -rf /var/lib/apt/lists/*
+          WORKDIR /work
+          CMD ["g++", "-O3", "-mtune=cortex-a53", "-std=c++17", "-static-libstdc++", "-static-libgcc", "-Wall", "src/dotcore_sdl.cpp", "-lSDL2", "-lm", "-o", "App/DOTCORE/dotcore"]
+          EOF
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
         with:
