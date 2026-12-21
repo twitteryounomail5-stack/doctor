@@ -42,9 +42,8 @@ jobs:
       - name: Build ARM64 binary (glibc 2.31 compatible)
         run: |
           docker build --progress=plain --platform linux/arm64 -t dotcore-spruce .
-          docker run --rm --platform linux/arm64 -v "$PWD:/work" dotcore-spruce
+          docker run --rm --platform linux/arm64 -u "$(id -u):$(id -g)" -v "$PWD:/work" dotcore-spruce
           file App/DOTCORE/dotcore
-          chmod +x App/DOTCORE/dotcore App/DOTCORE/launch.sh Emu/DOTCORE/launch.sh
       - name: Package SD-Card-Ready ZIP
         run: |
           mkdir -p dist_sd/App/DOTCORE dist_sd/Emu/DOTCORE
