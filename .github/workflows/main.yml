@@ -1,0 +1,42 @@
+name: Build DOTCORE (GB) for Spruce OS
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack ZIP if uploaded directly
+        run: |
+          if [ ! -f Dockerfile ] && [ -f DOTCORE-SpruceOS-AllInOne.zip ]; then
+            unzip -o DOTCORE-SpruceOS-AllInOne.zip
+          elif [ ! -f Dockerfile ]; then
+            ZIP="$(ls *.zip 2>/dev/null | head -n 1 || true)"
+            if [ -n "$ZIP" ]; then
+              unzip -o "$ZIP"
+            fi
+          fi
+          ls -la Dockerfile src/dotcore_sdl.cpp
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+      - name: Build ARM64 binary (glibc 2.31 compatible)
+        run: |
+          docker build --platform linux/arm64 -t dotcore-spruce .
+          docker run --rm --platform linux/arm64 -v "$PWD:/work" dotcore-spruce
+          chmod +x App/DOTCORE/dotcore App/DOTCORE/launch.sh Emu/DOTCORE/launch.sh
+      - name: Package SD-Card-Ready ZIP
+        run: |
+          mkdir -p dist_sd/App/DOTCORE dist_sd/Emu/DOTCORE
+          cp App/DOTCORE/* dist_sd/App/DOTCORE/
+          cp Emu/DOTCORE/* dist_sd/Emu/DOTCORE/
+          chmod +x dist_sd/App/DOTCORE/dotcore dist_sd/App/DOTCORE/launch.sh dist_sd/Emu/DOTCORE/launch.sh
+          cd dist_sd && zip -r ../DOTCORE-SDCARD-READY.zip App Emu
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DOTCORE-SDCARD-READY
+          path: DOTCORE-SDCARD-READY.zip
